@@ -1,0 +1,48 @@
+version: "3.9"
+
+name: ${PROJECT_NAME:-wedding-invitation}
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: backend
+    env_file:
+      - ./.env
+    environment:
+      - NODE_ENV=production
+      - PORT=${BACKEND_PORT}
+      - RATE_LIMIT=${BACKEND_RATE_LIMIT}
+      - CORS_ORIGINS=${BACKEND_CORS_ORIGINS}
+    ports:
+      - "${BACKEND_PORT}:5000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:5050/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: frontend
+    env_file:
+      - ./.env
+    environment:
+      - NODE_ENV=production
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+      - SPLINE_SCENE_URL=${SPLINE_SCENE_URL}
+    ports:
+      - "${FRONTEND_PORT}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
